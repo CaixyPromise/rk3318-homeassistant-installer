@@ -6,6 +6,8 @@
 
 `rk3318-homeassistant-installer` 是一个针对 **Debian Bullseye (11)** 的 Shell 脚本，用于在 RK3318 设备上安装 **Home Assistant**、**Home Assistant Supervisor** 和 **HACS**。
 
+安装脚本默认关闭 Supervisor 自身的自动更新，步骤 2 会再次核验。请定期手动检查更新。如需恢复自动更新，安装完成后运行 `sudo ha supervisor options --auto-update=true`。此设置不会取消已经开始的下载。
+
 ------
 
 ### 功能特点

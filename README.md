@@ -2,6 +2,8 @@
 
 [简体中文](README_CN.md) | [English](#README.md)
 
+The installer disables Supervisor self-updates by default and verifies the setting in step 2. Check for updates regularly. To restore automatic updates after installation, run `sudo ha supervisor options --auto-update=true`. This setting does not cancel downloads already in progress.
+
 ------
 
 ## English Instructions

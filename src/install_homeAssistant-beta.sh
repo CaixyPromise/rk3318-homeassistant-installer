@@ -633,6 +633,21 @@ check_and_start_containers() {
     check_and_start_containers $((retry_count + 1))
 }
 
+# 通过官方 CLI 设置并回读，兼容 ha 输出中的 CRLF。
+supervisor_auto_update_disabled() {
+    local info
+    info=$(sudo timeout 10 ha supervisor info) || return 1
+    printf '%s\n' "$info" | grep -Eq '^auto_update:[[:space:]]*false[[:space:]]*$'
+}
+
+disable_supervisor_auto_update() {
+    if ! supervisor_auto_update_disabled; then
+        sudo timeout 15 ha supervisor options --auto-update=false || return 1
+        supervisor_auto_update_disabled || return 1
+    fi
+    echo "✅ 已确认 Supervisor 自动更新关闭，请定期手动检查更新。"
+}
+
 install_deb_with_check() {
     local deb_file=$1
     package_name=$(dpkg-deb --show --showformat='${Package}' "$deb_file")  # 包名，用于检查是否安装成功
@@ -1320,6 +1335,9 @@ EOF
         # 第三次检查
         sudo apt --fix-broken install -y
         sudo systemctl enable hassio-supervisor
+        if ! disable_supervisor_auto_update; then
+            echo "⚠️ 暂未确认 Supervisor 自动更新已关闭，重启后将在步骤 2 重试。"
+        fi
 
         # 重启系统前归档日志
         echo "🎉 阶段 ${RESTART_STEP} 完成，系统即将重启进入下一阶段安装..."
@@ -1336,6 +1354,17 @@ EOF
 
         # 先做环境自检，确保 0/1 步成功完成且环境就绪
         precheck_step2_environment
+
+        # 首次启动时 hassio_cli 可能还未就绪。
+        deadline=$((SECONDS + 180))
+        until disable_supervisor_auto_update; do
+            if (( SECONDS >= deadline )); then
+                echo "❌ 无法确认 Supervisor 自动更新已关闭。请检查 sudo ha supervisor info，待服务就绪后重新运行步骤 2。"
+                exit 1
+            fi
+            echo "等待 Supervisor CLI 就绪，5 秒后重试..."
+            sleep 5
+        done
 
         # 定义需要监控的容器列表
         containers=("homeassistant" "hassio_multicast" "hassio_observer" "hassio_audio" "hassio_dns" "hassio_cli" "hassio_supervisor")
